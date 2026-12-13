@@ -1,0 +1,25 @@
+From ebe02feb2121bd0377d95a172b4d28966efdeafa Mon Sep 17 00:00:00 2001
+From: AnkitAhlawat <Ankit.Ahlawat@ibm.com>
+Date: Thu, 7 May 2026 14:37:16 +0530
+Subject: [PATCH 3/4] GH-49933: [Python] Fix test_table_column_subset_metadata
+ to set freq on correct object (#49944)
+
+---
+ python/pyarrow/tests/test_pandas.py | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/python/pyarrow/tests/test_pandas.py b/python/pyarrow/tests/test_pandas.py
+index 5fd361bd81..9d2f4e8358 100644
+--- a/python/pyarrow/tests/test_pandas.py
++++ b/python/pyarrow/tests/test_pandas.py
+@@ -643,8 +643,8 @@ class TestConvertMetadata:
+             table_subset = table.remove_column(1)
+             result = table_subset.to_pandas()
+             expected = df[['a']]
+-            if isinstance(df.index, pd.DatetimeIndex):
+-                df.index.freq = None
++            if isinstance(expected.index, pd.DatetimeIndex):
++                expected.index.freq = None
+             tm.assert_frame_equal(result, expected)
+ 
+             table_subset2 = table_subset.remove_column(1)
