@@ -14,6 +14,11 @@ source:
   - url: https://www.apache.org/dyn/closer.lua/arrow/arrow-{{ version }}/apache-arrow-{{ version }}.tar.gz?action=download
     fn: apache-arrow-{{ version }}.tar.gz
     sha256: 9a8094d24fa33b90c672ab77fdda253f29300c8b0dd3f0b8e55a29dbd98b82c9
+    patches:
+      # backport https://github.com/apache/arrow/pull/49944
+      - patches/0001-GH-49933-Python-Fix-test_table_column_subset_metadat.patch
+      # backport (python bits of) https://github.com/apache/arrow/pull/55423
+      - patches/0002-GH-55446-C-Respect-URI-encoding-in-filename-and-dire.patch
 
   # testing-submodules not part of release tarball
   - git_url: https://github.com/apache/arrow-testing.git
@@ -24,10 +29,12 @@ source:
     folder: cpp/submodules/parquet-testing
 
 build:
-  number: 0
+  number: 1
   # for cuda support, building with one version is enough to be compatible with
   # all later versions, since arrow is only using libcuda, and not libcudart.
   skip: true  # [cuda_compiler_version not in ("None", cuda_compiler_version_min)]
+  # something with scikit-build-core; it's ultra-niche, any effort is hard to justify; file a PR to fix if you care
+  skip: true  # [ppc64le and is_freethreading]
 
 outputs:
   - name: pyarrow-core
@@ -102,11 +109,6 @@ outputs:
         # in place of the ignored run-export, keep lower pin aligned with run_exports from numpy
         # https://github.com/conda-forge/numpy-feedstock/blob/main/recipe/recipe.yaml
         - numpy >=1.23,<3
-        # we need to enforce the solver to choose a libarrow that has
-        # https://github.com/conda-forge/arrow-cpp-feedstock/pull/1919
-        # since prior builds had no azure constraints, it needs to be
-        # attached to another package; can be dropped for pyarrow v24
-        - libprotobuf >=6.33.5  # [win]
 
     test:
       requires:
@@ -266,19 +268,19 @@ outputs:
         # test_cpp_extension_in_python requires a compiler
         - {{ compiler("cxx") }}  # [linux]
         - pytest
-        - boto3         # [not is_freethreading]
+        - boto3
         - cffi
         - cloudpickle
         - cython
-        - fastparquet   # [not is_freethreading]
         - fsspec
         - hypothesis
         - minio-server
         - pandas
         - pytz
-        - s3fs >=2023   # [not is_freethreading]
+        - s3fs >=2023
         - scipy
-        - sparse        # [not is_freethreading]
+        - setuptools
+        - sparse
         # these are generally (far) behind on migrating abseil/grpc/protobuf,
         # and using them as test dependencies blocks the migrator unnecessarily
         # - pytorch
@@ -297,6 +299,9 @@ outputs:
         - set "ARROW_TEST_DATA=%SRC_DIR%\testing\data"      # [win]
         - export PARQUET_TEST_DATA="${SRC_DIR}/cpp/submodules/parquet-testing/data"  # [unix]
         - set "PARQUET_TEST_DATA=%SRC_DIR%\cpp\submodules\parquet-testing\data"      # [win]
+        # Point botocore to the correct Conda CA bundle path
+        - export AWS_CA_BUNDLE="${CONDA_PREFIX}/ssl/cacert.pem"                      # [unix]
+        - set "AWS_CA_BUNDLE=%CONDA_PREFIX%\Library\ssl\cacert.pem"                  # [win]
 
         {% set tests_to_skip = "_not_a_real_test" %}
         # we do not have GPUs in CI --> cannot test cuda
