@@ -15,8 +15,10 @@ source:
     fn: apache-arrow-{{ version }}.tar.gz
     sha256: 9a8094d24fa33b90c672ab77fdda253f29300c8b0dd3f0b8e55a29dbd98b82c9
     patches:
+      # backport https://github.com/apache/arrow/pull/49944
+      - patches/0001-GH-49933-Python-Fix-test_table_column_subset_metadat.patch
       # backport (python bits of) https://github.com/apache/arrow/pull/55423
-      - patches/0001-GH-55446-C-Respect-URI-encoding-in-filename-and-dire.patch
+      - patches/0002-GH-55446-C-Respect-URI-encoding-in-filename-and-dire.patch
 
   # testing-submodules not part of release tarball
   - git_url: https://github.com/apache/arrow-testing.git
