@@ -1,4 +1,3 @@
-{% set tests_to_skip = "_not_a_real_test" %}
 {% set version = "25.0.1" %}
 {% set cuda_enabled = cuda_compiler_version != "None" %}
 {% set build_ext = "cuda" if cuda_enabled else "cpu" %}
@@ -15,6 +14,9 @@ source:
   - url: https://www.apache.org/dyn/closer.lua/arrow/arrow-{{ version }}/apache-arrow-{{ version }}.tar.gz?action=download
     fn: apache-arrow-{{ version }}.tar.gz
     sha256: 43d5de0a581f43cf63a2c06b4dcf13b9ff6fcd800f023324596e5781093bc500
+    patches:
+      # backport (python bits of) https://github.com/apache/arrow/pull/55423
+      - patches/0001-GH-55446-C-Respect-URI-encoding-in-filename-and-dire.patch
 
   # testing-submodules not part of release tarball
   - git_url: https://github.com/apache/arrow-testing.git
@@ -25,7 +27,7 @@ source:
     folder: cpp/submodules/parquet-testing
 
 build:
-  number: 0
+  number: 1
   # for cuda support, building with one version is enough to be compatible with
   # all later versions, since arrow is only using libcuda, and not libcudart.
   skip: true  # [cuda_compiler_version not in ("None", cuda_compiler_version_min)]
@@ -105,11 +107,6 @@ outputs:
         # in place of the ignored run-export, keep lower pin aligned with run_exports from numpy
         # https://github.com/conda-forge/numpy-feedstock/blob/main/recipe/recipe.yaml
         - numpy >=1.23,<3
-        # we need to enforce the solver to choose a libarrow that has
-        # https://github.com/conda-forge/arrow-cpp-feedstock/pull/1919
-        # since prior builds had no azure constraints, it needs to be
-        # attached to another package; can be dropped for pyarrow v24
-        - libprotobuf >=6.33.5  # [win]
 
     test:
       requires:
