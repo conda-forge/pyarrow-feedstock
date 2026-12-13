@@ -1,29 +1,38 @@
-From a4dd2d22e1ffe71840c3fd712c397a6ee4f056a3 Mon Sep 17 00:00:00 2001
-From: Tadeja Kadunc <tadeja.kadunc@gmail.com>
-Date: Sun, 25 Jan 2026 13:29:34 +0100
-Subject: [PATCH 2/2] GH-48978: [Python] test failures on pandas 3.0
+From 3849bb24c2e7ad73226199a75816dc9739ebe14b Mon Sep 17 00:00:00 2001
+From: tadeja <tadeja@users.noreply.github.com>
+Date: Fri, 20 Feb 2026 13:06:50 +0100
+Subject: [PATCH 2/3] GH-48978: [Python] test failures on pandas 3.0 for
+ fastparquet and for zoneinfo w/o pytz (#48979)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
 
+### Rationale for this change
+Closes #48978
+
+### What changes are included in this PR?
+Update to `parquet/test_basic.py test_fastparquet_cross_compatibility` for fastparquet string and categorical dtype differences causing failure `Attribute "dtype" are different`
+Update to `test_pandas.py‎ test_timestamp_as_object_non_nanosecond` for failure `ValueError: fromutc: dt.tzinfo is not self`.
+
+### Are these changes tested?
+Yes. Initially tested locally with pandas upgraded to 3.0 as CI was still running with pandas 2.3.3 cached.
+
+### Are there any user-facing changes?
+No.
+* GitHub Issue: #48978
+
+Lead-authored-by: Tadeja Kadunc <tadeja.kadunc@gmail.com>
+Co-authored-by: tadeja <tadeja@users.noreply.github.com>
+Co-authored-by: Alenka Frim <AlenkaF@users.noreply.github.com>
+Co-authored-by: Rok Mihevc <rok@mihevc.org>
+Signed-off-by: Rok Mihevc <rok@mihevc.org>
 ---
- ci/scripts/install_pandas.sh               |  2 +-
- python/pyarrow/tests/parquet/test_basic.py | 13 +++++++++----
- python/pyarrow/tests/test_pandas.py        |  2 +-
- 3 files changed, 11 insertions(+), 6 deletions(-)
+ python/pyarrow/tests/parquet/test_basic.py | 11 +++++++----
+ python/pyarrow/tests/test_pandas.py        |  3 ++-
+ 2 files changed, 9 insertions(+), 5 deletions(-)
 
-diff --git a/ci/scripts/install_pandas.sh b/ci/scripts/install_pandas.sh
-index 03009b3824..b8a63632e2 100755
---- a/ci/scripts/install_pandas.sh
-+++ b/ci/scripts/install_pandas.sh
-@@ -40,7 +40,7 @@ if [ "${pandas}" = "upstream_devel" ]; then
- elif [ "${pandas}" = "nightly" ]; then
-   pip install --extra-index-url https://pypi.anaconda.org/scientific-python-nightly-wheels/simple --pre pandas
- elif [ "${pandas}" = "latest" ]; then
--  pip install pandas
-+  pip install --upgrade pandas
- else
-   pip install pandas=="${pandas}"
- fi
 diff --git a/python/pyarrow/tests/parquet/test_basic.py b/python/pyarrow/tests/parquet/test_basic.py
-index 94868741f3..e50b2715e3 100644
+index 94868741f3..1c132a11e8 100644
 --- a/python/pyarrow/tests/parquet/test_basic.py
 +++ b/python/pyarrow/tests/parquet/test_basic.py
 @@ -728,6 +728,7 @@ def test_parquet_file_too_small(tempdir):
@@ -34,42 +43,48 @@ index 94868741f3..e50b2715e3 100644
  def test_fastparquet_cross_compatibility(tempdir):
      fp = pytest.importorskip('fastparquet')
  
-@@ -751,17 +752,21 @@ def test_fastparquet_cross_compatibility(tempdir):
+@@ -751,17 +752,19 @@ def test_fastparquet_cross_compatibility(tempdir):
  
      fp_file = fp.ParquetFile(file_arrow)
      df_fp = fp_file.to_pandas()
 -    tm.assert_frame_equal(df, df_fp)
-+    # check_dtype=False: string/categorical dtype handling differs between libraries
-+    tm.assert_frame_equal(df, df_fp, check_dtype=False, check_categorical=False)
++    # pandas 3 defaults to StringDtype for strings, fastparquet still returns object
++    # TODO: remove astype casts once fastparquet supports pandas 3 StringDtype
++    tm.assert_frame_equal(df_fp, df.astype({"a": object}))
  
      # Fastparquet -> arrow
      file_fastparquet = str(tempdir / "cross_compat_fastparquet.parquet")
 -    fp.write(file_fastparquet, df)
-+    # fastparquet can't write pandas 3.0 StringDtype
-+    df_for_fp = df.copy()
-+    df_for_fp['a'] = df_for_fp['a'].astype(object)
-+    df_for_fp['f'] = df_for_fp['f'].astype(object)
-+    fp.write(file_fastparquet, df_for_fp)
++    # fastparquet doesn't support writing pandas 3 StringDtype yet
++    fp.write(file_fastparquet, df.astype({"a": object}))
  
      table_fp = pq.read_pandas(file_fastparquet)
      # for fastparquet written file, categoricals comes back as strings
      # (no arrow schema in parquet metadata)
 -    df['f'] = df['f'].astype(object)
 -    tm.assert_frame_equal(table_fp.to_pandas(), df)
-+    tm.assert_frame_equal(table_fp.to_pandas(), df_for_fp, check_dtype=False)
++    tm.assert_frame_equal(table_fp.to_pandas(), df.astype({"f": object}))
  
  
  @pytest.mark.parametrize('array_factory', [
 diff --git a/python/pyarrow/tests/test_pandas.py b/python/pyarrow/tests/test_pandas.py
-index 481292e1e6..2c13fef997 100644
+index 481292e1e6..5fd361bd81 100644
 --- a/python/pyarrow/tests/test_pandas.py
 +++ b/python/pyarrow/tests/test_pandas.py
-@@ -4967,7 +4967,7 @@ def test_timestamp_as_object_non_nanosecond(resolution, tz, dt):
+@@ -24,6 +24,7 @@ import warnings
+ 
+ from collections import OrderedDict
+ from datetime import date, datetime, time, timedelta, timezone
++from zoneinfo import ZoneInfo
+ 
+ import hypothesis as h
+ import hypothesis.strategies as st
+@@ -4967,7 +4968,7 @@ def test_timestamp_as_object_non_nanosecond(resolution, tz, dt):
          assert isinstance(result[0], datetime)
          if tz:
              assert result[0].tzinfo is not None
 -            expected = result[0].tzinfo.fromutc(dt)
-+            expected = dt.replace(tzinfo=timezone.utc).astimezone(result[0].tzinfo)
++            expected = dt.replace(tzinfo=timezone.utc).astimezone(ZoneInfo(tz))
          else:
              assert result[0].tzinfo is None
              expected = dt

@@ -1,0 +1,59 @@
+From 795c99787eeeef8ee3b2d33729f9c0f5f78eb6de Mon Sep 17 00:00:00 2001
+From: Adam Reeve <adreeve@gmail.com>
+Date: Tue, 10 Nov 2026 21:20:59 +1300
+Subject: [PATCH 3/3] GH-55446: [C++] Respect URI encoding in filename and
+ directory partitioning when writing datasets (#55423)
+
+Make dataset writing with directory and filename partitioning able to use URI encoding, to support writing values that require encoding to round-trip correctly.
+
+When writing a dataset with `DirectoryPartitioning` or `FilenamePartitioning`, respect the `segment_encoding` parameter and use URI encoding if it is enabled. Note that it's enabled by default, so this changes the default behaviour. Previously the `segment_encoding` parameter was only used when reading.
+
+This also adds additional validation when no encoding is used, and rejects empty string values that cannot be round-tripped correctly with these two partitioning methods.
+
+`DirectoryPartitioning` and `FilenamePartitioning` both now URI encode path segments by default. This can be disabled if desired to revert to the previous behaviour by setting the the `segment_encoding` parameter to "none".
+---
+ python/pyarrow/_dataset.pyx          | 8 ++++----
+ python/pyarrow/tests/test_dataset.py | 4 ++--
+ 2 files changed, 6 insertions(+), 6 deletions(-)
+
+diff --git a/python/pyarrow/_dataset.pyx b/python/pyarrow/_dataset.pyx
+index 666fd2c1cc..d6e67e8d70 100644
+--- a/python/pyarrow/_dataset.pyx
++++ b/python/pyarrow/_dataset.pyx
+@@ -2746,8 +2746,8 @@ cdef class DirectoryPartitioning(KeyValuePartitioning):
+         every value which may be taken by the corresponding column or an
+         error will be raised in parsing.
+     segment_encoding : str, default "uri"
+-        After splitting paths into segments, decode the segments. Valid
+-        values are "uri" (URI-decode segments) and "none" (leave as-is).
++        Method to use to encode and decode path segments. Valid values are
++        "uri" (URI-encode and decode segments) and "none" (leave as-is).
+ 
+     Returns
+     -------
+@@ -3025,8 +3025,8 @@ cdef class FilenamePartitioning(KeyValuePartitioning):
+         every value which may be taken by the corresponding column or an
+         error will be raised in parsing.
+     segment_encoding : str, default "uri"
+-        After splitting paths into segments, decode the segments. Valid
+-        values are "uri" (URI-decode segments) and "none" (leave as-is).
++        Method to use to encode and decode path segments. Valid values are
++        "uri" (URI-encode and decode segments) and "none" (leave as-is).
+ 
+     Returns
+     -------
+diff --git a/python/pyarrow/tests/test_dataset.py b/python/pyarrow/tests/test_dataset.py
+index d00c0c4b3e..be518f0ae6 100644
+--- a/python/pyarrow/tests/test_dataset.py
++++ b/python/pyarrow/tests/test_dataset.py
+@@ -853,8 +853,8 @@ def test_partitioning_pickling(pickle_module):
+     "flavor, expected_defined_partition, expected_undefined_partition",
+     [
+         ("HivePartitioning", (r"foo=A/bar=ant%20bee", ""), ("", "")),
+-        ("DirectoryPartitioning", (r"A/ant bee", ""), ("", "")),
+-        ("FilenamePartitioning", ("", r"A_ant bee_"), ("", "_")),
++        ("DirectoryPartitioning", (r"A/ant%20bee", ""), ("", "")),
++        ("FilenamePartitioning", ("", r"A_ant%20bee_"), ("", "_")),
+     ],
+ )
+ def test_dataset_partitioning_format(
