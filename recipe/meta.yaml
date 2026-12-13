@@ -313,30 +313,18 @@ outputs:
         {% set tests_to_skip = tests_to_skip + " or test_cython_api" %}                   # [unix]
         {% set tests_to_skip = tests_to_skip + " or test_visit_strings" %}                # [unix]
         # skip tests that cannot succeed in emulation
-        {% set tests_to_skip = tests_to_skip + " or test_debug_memory_pool_disabled" %}   # [aarch64 or ppc64le]
-        {% set tests_to_skip = tests_to_skip + " or test_env_var_io_thread_count" %}      # [aarch64 or ppc64le]
+        {% set tests_to_skip = tests_to_skip + " or test_debug_memory_pool_disabled" %}   # [ppc64le]
+        {% set tests_to_skip = tests_to_skip + " or test_env_var_io_thread_count" %}      # [ppc64le]
         # vvvvvvv TESTS THAT SHOULDN'T HAVE TO BE SKIPPED vvvvvvv
-        # flaky test based on s3 connection
-        {% set tests_to_skip = tests_to_skip + " or test_s3_real_aws_region_selection" %}
-        # https://github.com/apache/arrow/issues/45229
-        {% set tests_to_skip = tests_to_skip + " or test_sparse_coo_tensor_scipy_roundtrip" %}
-        # this test is trying to simulate a failure mode using /usr/share/zoneinfo,
-        # but newer orc will ignore that if it finds a tzinfo in a conda environment
-        {% set tests_to_skip = tests_to_skip + " or test_timezone_absent" %}
         # https://github.com/apache/arrow/issues/43800
-        {% set tests_to_skip = tests_to_skip + " or test_cpp_extension_in_python" %}                # [osx]
+        {% set tests_to_skip = tests_to_skip + " or test_cpp_extension_in_python" %}                # [osx and py<312]
         # https://github.com/apache/arrow/issues/43356
-        {% set tests_to_skip = tests_to_skip + " or (test_compute and test_assume_timezone)" %}     # [aarch64 or ppc64le]
-        {% set tests_to_skip = tests_to_skip + " or (test_compute and test_strftime)" %}            # [aarch64 or ppc64le]
-        {% set tests_to_skip = tests_to_skip + " or (test_compute and test_round_temporal)" %}      # [aarch64 or ppc64le]
-        {% set tests_to_skip = tests_to_skip + " or test_extract_datetime_components " %}           # [aarch64 or ppc64le]
-        # flaky test that fails regularly on aarch
-        {% set tests_to_skip = tests_to_skip + " or test_feather_format[serial]" %}                 # [aarch64 or ppc64le]
+        {% set tests_to_skip = tests_to_skip + " or (test_compute and test_assume_timezone)" %}     # [ppc64le]
+        {% set tests_to_skip = tests_to_skip + " or (test_compute and test_strftime)" %}            # [ppc64le]
+        {% set tests_to_skip = tests_to_skip + " or (test_compute and test_round_temporal)" %}      # [ppc64le]
+        {% set tests_to_skip = tests_to_skip + " or test_extract_datetime_components " %}           # [ppc64le]
         # gandiva tests are segfaulting on ppc
         {% set tests_to_skip = tests_to_skip + " or test_gandiva" %}                                # [ppc64le]
-        # fastparquet is not compatible with pandas 3
-        # https://github.com/apache/arrow/issues/49839
-        {% set tests_to_skip = tests_to_skip + " or test_fastparquet_cross_compatibility" %}
         # ^^^^^^^ TESTS THAT SHOULDN'T HAVE TO BE SKIPPED ^^^^^^^
         - pytest pyarrow/ -rfEs -k "not ({{ tests_to_skip }})"
 
