@@ -1,7 +1,7 @@
-From ebe02feb2121bd0377d95a172b4d28966efdeafa Mon Sep 17 00:00:00 2001
+From 66769a289ce5d6457ae06e1608b825ccc477cb06 Mon Sep 17 00:00:00 2001
 From: AnkitAhlawat <Ankit.Ahlawat@ibm.com>
 Date: Thu, 7 May 2026 14:37:16 +0530
-Subject: [PATCH 3/4] GH-49933: [Python] Fix test_table_column_subset_metadata
+Subject: [PATCH 4/5] GH-49933: [Python] Fix test_table_column_subset_metadata
  to set freq on correct object (#49944)
 
 ---

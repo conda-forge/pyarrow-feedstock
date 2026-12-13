@@ -1,7 +1,7 @@
-From e9ff802166032f5d05b48ec5379cb4204e7cda4b Mon Sep 17 00:00:00 2001
+From aeb6d640875a9d30605ea933ee42b7235be7cf08 Mon Sep 17 00:00:00 2001
 From: Adam Reeve <adreeve@gmail.com>
 Date: Tue, 10 Nov 2026 21:20:59 +1300
-Subject: [PATCH 4/4] GH-55446: [C++] Respect URI encoding in filename and
+Subject: [PATCH 5/5] GH-55446: [C++] Respect URI encoding in filename and
  directory partitioning when writing datasets (#55423)
 
 Make dataset writing with directory and filename partitioning able to use URI encoding, to support writing values that require encoding to round-trip correctly.

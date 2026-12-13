@@ -1,7 +1,7 @@
 From 3849bb24c2e7ad73226199a75816dc9739ebe14b Mon Sep 17 00:00:00 2001
 From: tadeja <tadeja@users.noreply.github.com>
 Date: Fri, 20 Feb 2026 13:06:50 +0100
-Subject: [PATCH 2/4] GH-48978: [Python] test failures on pandas 3.0 for
+Subject: [PATCH 2/5] GH-48978: [Python] test failures on pandas 3.0 for
  fastparquet and for zoneinfo w/o pytz (#48979)
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
