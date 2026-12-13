@@ -1,4 +1,3 @@
-{% set tests_to_skip = "_not_a_real_test" %}
 {% set version = "26.0.1" %}
 {% set cuda_enabled = cuda_compiler_version != "None" %}
 {% set build_ext = "cuda" if cuda_enabled else "cpu" %}
@@ -110,11 +109,6 @@ outputs:
         # in place of the ignored run-export; numpy stays optional, but pyarrow >=26
         # refuses to import with numpy 1.x (https://github.com/apache/arrow/issues/48473)
         - numpy >=2.0,<3
-        # we need to enforce the solver to choose a libarrow that has
-        # https://github.com/conda-forge/arrow-cpp-feedstock/pull/1919
-        # since prior builds had no azure constraints, it needs to be
-        # attached to another package; can be dropped for pyarrow v24
-        - libprotobuf >=6.33.5  # [win]
 
     test:
       requires:
