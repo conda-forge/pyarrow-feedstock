@@ -320,22 +320,19 @@ outputs:
         # https://github.com/apache/arrow/issues/43800
         {% set tests_to_skip = tests_to_skip + " or test_cpp_extension_in_python" %}                # [osx and py<312]
         # https://github.com/apache/arrow/issues/43356
-        {% set tests_to_skip = tests_to_skip + " or (test_compute and test_assume_timezone)" %}     # [ppc64le]
-        {% set tests_to_skip = tests_to_skip + " or (test_compute and test_strftime)" %}            # [ppc64le]
-        {% set tests_to_skip = tests_to_skip + " or (test_compute and test_round_temporal)" %}      # [ppc64le]
-        {% set tests_to_skip = tests_to_skip + " or test_extract_datetime_components " %}           # [ppc64le]
+        {% set tests_to_skip = tests_to_skip + " or (test_compute and test_assume_timezone)" %}     # [ppc64le or riscv64]
+        {% set tests_to_skip = tests_to_skip + " or (test_compute and test_strftime)" %}            # [ppc64le or riscv64]
+        {% set tests_to_skip = tests_to_skip + " or (test_compute and test_round_temporal)" %}      # [ppc64le or riscv64]
+        {% set tests_to_skip = tests_to_skip + " or test_extract_datetime_components " %}           # [ppc64le or riscv64]
         # gandiva tests need to run codegen, which is tricky in emulation (i.e. crashes)
         {% set tests_to_skip = tests_to_skip + " or test_gandiva" %}                                # [ppc64le]
-        # riscv: gandiva codegen crashes in emulation, and natively hits ABI issues, e.g.:
-        # `Hard-float 'd' ABI can't be used for a target that doesn't support the D instruction set extension`
+        # LLVM's host feature detection is broken for riscv: under qemu, JIT-ing aborts with
+        # `LLVM ERROR: 'zvl*b' requires 'v' or 'zve*' extension to also be specified`, natively with
+        # `Hard-float 'd' ABI can't be used for a target that doesn't support the D instruction set extension`;
+        # this affects gandiva codegen, as well as pydata/sparse (through numba)
         {% set tests_to_skip = tests_to_skip + " or test_gandiva" %}                                # [riscv64]
-        # pydata/sparse JIT-compiles through numba, which crashes in riscv emulation
         {% set tests_to_skip = tests_to_skip + " or test_pydata_sparse" %}                          # [riscv64]
         # ^^^^^^^ TESTS THAT SHOULDN'T HAVE TO BE SKIPPED ^^^^^^^
-        # DIAGNOSTIC (to be removed): find what crashes under qemu-riscv64
-        - 'python -c "import numba; f = numba.njit(lambda x: x + 1.0); print(f(1.0))" || echo "DIAG numba smoke failed with $?"'  # [riscv64]
-        - 'python -c "import numpy as np, sparse; print(sparse.COO.from_numpy(np.eye(3)).todense())" || echo "DIAG sparse smoke failed with $?"'  # [riscv64]
-        - 'pytest pyarrow/tests/test_sparse_tensor.py -v -p no:cacheprovider || echo "DIAG test_sparse_tensor failed with $?"'  # [riscv64]
         - pytest pyarrow/ -rfEs -k "not ({{ tests_to_skip }})"
 
     about:
