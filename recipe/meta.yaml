@@ -325,8 +325,9 @@ outputs:
         {% set tests_to_skip = tests_to_skip + " or test_gandiva" %}                                # [ppc64le]
         # even natively, riscv runs into issues due to ABI differences, e.g.:
         # `Hard-float 'd' ABI can't be used for a target that doesn't support the D instruction set extension`
-        {% set tests_to_skip = tests_to_skip + " or (test_gandiva and (" %}                         # [riscv64]
-        {% set tests_to_skip = tests_to_skip + "test_boolean or test_filter or test_table))" %}     # [riscv64]
+        {% set tests_to_skip = tests_to_skip + " or (test_gandiva and (test_boolean" %}             # [riscv64]
+        {% set tests_to_skip = tests_to_skip + " or test_filter or test_in_expr or test_regex" %}   # [riscv64]
+        {% set tests_to_skip = tests_to_skip + " or test_table or test_tree_exp_builder))" %}       # [riscv64]
         # ^^^^^^^ TESTS THAT SHOULDN'T HAVE TO BE SKIPPED ^^^^^^^
         - pytest pyarrow/ -rfEs -k "not ({{ tests_to_skip }})"
 
