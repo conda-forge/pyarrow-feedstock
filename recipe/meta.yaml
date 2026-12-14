@@ -40,7 +40,7 @@ build:
   # all later versions, since arrow is only using libcuda, and not libcudart.
   skip: true  # [cuda_compiler_version not in ("None", cuda_compiler_version_min)]
   # something with scikit-build-core; it's ultra-niche, any effort is hard to justify; file a PR to fix if you care
-  skip: true  # [ppc64le and is_freethreading]
+  skip: true  # [(ppc64le or riscv64) and is_freethreading]
 
 outputs:
   - name: pyarrow-core
@@ -331,8 +331,12 @@ outputs:
         {% set tests_to_skip = tests_to_skip + " or (test_compute and test_strftime)" %}            # [ppc64le]
         {% set tests_to_skip = tests_to_skip + " or (test_compute and test_round_temporal)" %}      # [ppc64le]
         {% set tests_to_skip = tests_to_skip + " or test_extract_datetime_components " %}           # [ppc64le]
-        # gandiva tests are segfaulting on ppc
+        # gandiva tests need to run codegen, which is tricky in emulation (i.e. crashes)
         {% set tests_to_skip = tests_to_skip + " or test_gandiva" %}                                # [ppc64le]
+        # even natively, riscv runs into issues due to ABI differences, e.g.:
+        # `Hard-float 'd' ABI can't be used for a target that doesn't support the D instruction set extension`
+        {% set tests_to_skip = tests_to_skip + " or (test_gandiva and (" %}                         # [riscv64]
+        {% set tests_to_skip = tests_to_skip + "test_boolean or test_filter or test_table))" %}     # [riscv64]
         # ^^^^^^^ TESTS THAT SHOULDN'T HAVE TO BE SKIPPED ^^^^^^^
         - pytest pyarrow/ -rfEs -k "not ({{ tests_to_skip }})"
 
