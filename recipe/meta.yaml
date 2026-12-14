@@ -333,6 +333,10 @@ outputs:
         {% set tests_to_skip = tests_to_skip + " or test_gandiva" %}                                # [riscv64]
         {% set tests_to_skip = tests_to_skip + " or test_pydata_sparse" %}                          # [riscv64]
         # ^^^^^^^ TESTS THAT SHOULDN'T HAVE TO BE SKIPPED ^^^^^^^
+        # DIAGNOSTIC (to be removed): what LLVM host detection sees under qemu-riscv64
+        - 'head -n 20 /proc/cpuinfo || true'  # [riscv64]
+        - 'python -c "import ctypes; L = ctypes.CDLL(None); a = (ctypes.c_int64 * 10)(0, 0, 1, 0, 2, 0, 3, 0, 4, 0); r = L.syscall(258, a, 5, 0, None, 0); print(\"DIAG hwprobe ret\", r, [hex(x & 0xffffffffffffffff) for x in a])" || true'  # [riscv64]
+        - 'python -c "import llvmlite, llvmlite.binding as b; print(\"DIAG llvm\", b.llvm_version_info); print(\"DIAG cpu\", b.get_host_cpu_name()); print(\"DIAG features\", b.get_host_cpu_features().flatten())" || true'  # [riscv64]
         - pytest pyarrow/ -rfEs -k "not ({{ tests_to_skip }})"
 
     about:
