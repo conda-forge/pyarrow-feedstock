@@ -329,10 +329,14 @@ outputs:
         # LLVM's host feature detection is broken for riscv: under qemu, JIT-ing aborts with
         # `LLVM ERROR: 'zvl*b' requires 'v' or 'zve*' extension to also be specified`, natively with
         # `Hard-float 'd' ABI can't be used for a target that doesn't support the D instruction set extension`;
-        # this affects gandiva codegen, as well as pydata/sparse (through numba)
+        # this affects gandiva codegen; numba (used by pydata/sparse) is worked around below
         {% set tests_to_skip = tests_to_skip + " or test_gandiva" %}                                # [riscv64]
-        {% set tests_to_skip = tests_to_skip + " or test_pydata_sparse" %}                          # [riscv64]
         # ^^^^^^^ TESTS THAT SHOULDN'T HAVE TO BE SKIPPED ^^^^^^^
+        # bypass numba's broken host CPU detection under qemu (see above), which aborts JIT-ing
+        - export NUMBA_CPU_NAME=generic-rv64          # [riscv64]
+        - export NUMBA_CPU_FEATURES=+m,+a,+f,+d,+c    # [riscv64]
+        # DIAGNOSTIC (to be removed)
+        - 'python -c "import numba; f = numba.njit(lambda x: x + 1.0); print(f(1.0))" || echo "DIAG numba smoke failed with $?"'  # [riscv64]
         - pytest pyarrow/ -rfEs -k "not ({{ tests_to_skip }})"
 
     about:
