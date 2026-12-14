@@ -18,7 +18,13 @@ source:
       # avoid setting TZDIR (incorrectly) for orc, which already handles cf's tzdata natively
       - patches/0001-don-t-set-TZDIR-for-tests-orc-finds-tzdata-in-conda-.patch
       # backport https://github.com/apache/arrow/pull/48979
-      - patches/0002-GH-48978-Python-test-failures-on-pandas-3.0.patch
+      - patches/0002-GH-48978-Python-test-failures-on-pandas-3.0-for-fast.patch
+      # backport https://github.com/apache/arrow/pull/49567
+      - patches/0003-GH-49565-Python-Copy-CKmsConnectionConfig-instead-of.patch
+      # backport https://github.com/apache/arrow/pull/49944
+      - patches/0004-GH-49933-Python-Fix-test_table_column_subset_metadat.patch
+      # backport (python bits of) https://github.com/apache/arrow/pull/55423
+      - patches/0005-GH-55446-C-Respect-URI-encoding-in-filename-and-dire.patch
 
   # testing-submodules not part of release tarball
   - git_url: https://github.com/apache/arrow-testing.git
@@ -29,10 +35,12 @@ source:
     folder: cpp/submodules/parquet-testing
 
 build:
-  number: 0
+  number: 1
   # for cuda support, building with one version is enough to be compatible with
   # all later versions, since arrow is only using libcuda, and not libcudart.
   skip: true  # [cuda_compiler_version not in ("None", cuda_compiler_version_min)]
+  # something with scikit-build-core; it's ultra-niche, any effort is hard to justify; file a PR to fix if you care
+  skip: true  # [ppc64le and is_freethreading]
 
 outputs:
   - name: pyarrow-core
@@ -268,19 +276,19 @@ outputs:
         # test_cpp_extension_in_python requires a compiler
         - {{ compiler("cxx") }}  # [linux]
         - pytest
-        - boto3         # [not is_freethreading]
+        - boto3
         - cffi
         - cloudpickle
         - cython
-        - fastparquet   # [not is_freethreading]
         - fsspec
         - hypothesis
         - minio-server
         - pandas
         - pytz
-        - s3fs >=2023   # [not is_freethreading]
+        - s3fs >=2023
         - scipy
-        - sparse        # [not is_freethreading]
+        - setuptools
+        - sparse
         # these are generally (far) behind on migrating abseil/grpc/protobuf,
         # and using them as test dependencies blocks the migrator unnecessarily
         # - pytorch
@@ -299,6 +307,9 @@ outputs:
         - set "ARROW_TEST_DATA=%SRC_DIR%\testing\data"      # [win]
         - export PARQUET_TEST_DATA="${SRC_DIR}/cpp/submodules/parquet-testing/data"  # [unix]
         - set "PARQUET_TEST_DATA=%SRC_DIR%\cpp\submodules\parquet-testing\data"      # [win]
+        # Point botocore to the correct Conda CA bundle path
+        - export AWS_CA_BUNDLE="${CONDA_PREFIX}/ssl/cacert.pem"                      # [unix]
+        - set "AWS_CA_BUNDLE=%CONDA_PREFIX%\Library\ssl\cacert.pem"                  # [win]
 
         {% set tests_to_skip = "_not_a_real_test" %}
         # we do not have GPUs in CI --> cannot test cuda
@@ -310,25 +321,16 @@ outputs:
         {% set tests_to_skip = tests_to_skip + " or test_cython_api" %}                   # [unix]
         {% set tests_to_skip = tests_to_skip + " or test_visit_strings" %}                # [unix]
         # skip tests that cannot succeed in emulation
-        {% set tests_to_skip = tests_to_skip + " or test_debug_memory_pool_disabled" %}   # [aarch64 or ppc64le]
-        {% set tests_to_skip = tests_to_skip + " or test_env_var_io_thread_count" %}      # [aarch64 or ppc64le]
+        {% set tests_to_skip = tests_to_skip + " or test_debug_memory_pool_disabled" %}   # [ppc64le]
+        {% set tests_to_skip = tests_to_skip + " or test_env_var_io_thread_count" %}      # [ppc64le]
         # vvvvvvv TESTS THAT SHOULDN'T HAVE TO BE SKIPPED vvvvvvv
-        # flaky test based on s3 connection
-        {% set tests_to_skip = tests_to_skip + " or test_s3_real_aws_region_selection" %}
-        # https://github.com/apache/arrow/issues/45229
-        {% set tests_to_skip = tests_to_skip + " or test_sparse_coo_tensor_scipy_roundtrip" %}
-        # this test is trying to simulate a failure mode using /usr/share/zoneinfo,
-        # but newer orc will ignore that if it finds a tzinfo in a conda environment
-        {% set tests_to_skip = tests_to_skip + " or test_timezone_absent" %}
         # https://github.com/apache/arrow/issues/43800
-        {% set tests_to_skip = tests_to_skip + " or test_cpp_extension_in_python" %}                # [osx]
+        {% set tests_to_skip = tests_to_skip + " or test_cpp_extension_in_python" %}                # [osx and py<312]
         # https://github.com/apache/arrow/issues/43356
-        {% set tests_to_skip = tests_to_skip + " or (test_compute and test_assume_timezone)" %}     # [aarch64 or ppc64le]
-        {% set tests_to_skip = tests_to_skip + " or (test_compute and test_strftime)" %}            # [aarch64 or ppc64le]
-        {% set tests_to_skip = tests_to_skip + " or (test_compute and test_round_temporal)" %}      # [aarch64 or ppc64le]
-        {% set tests_to_skip = tests_to_skip + " or test_extract_datetime_components " %}           # [aarch64 or ppc64le]
-        # flaky test that fails regularly on aarch
-        {% set tests_to_skip = tests_to_skip + " or test_feather_format[serial]" %}                 # [aarch64 or ppc64le]
+        {% set tests_to_skip = tests_to_skip + " or (test_compute and test_assume_timezone)" %}     # [ppc64le]
+        {% set tests_to_skip = tests_to_skip + " or (test_compute and test_strftime)" %}            # [ppc64le]
+        {% set tests_to_skip = tests_to_skip + " or (test_compute and test_round_temporal)" %}      # [ppc64le]
+        {% set tests_to_skip = tests_to_skip + " or test_extract_datetime_components " %}           # [ppc64le]
         # gandiva tests are segfaulting on ppc
         {% set tests_to_skip = tests_to_skip + " or test_gandiva" %}                                # [ppc64le]
         # ^^^^^^^ TESTS THAT SHOULDN'T HAVE TO BE SKIPPED ^^^^^^^
