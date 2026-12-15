@@ -320,17 +320,23 @@ outputs:
         # https://github.com/apache/arrow/issues/43800
         {% set tests_to_skip = tests_to_skip + " or test_cpp_extension_in_python" %}                # [osx and py<312]
         # https://github.com/apache/arrow/issues/43356
-        {% set tests_to_skip = tests_to_skip + " or (test_compute and test_assume_timezone)" %}     # [ppc64le]
-        {% set tests_to_skip = tests_to_skip + " or (test_compute and test_strftime)" %}            # [ppc64le]
-        {% set tests_to_skip = tests_to_skip + " or (test_compute and test_round_temporal)" %}      # [ppc64le]
-        {% set tests_to_skip = tests_to_skip + " or test_extract_datetime_components " %}           # [ppc64le]
+        {% set tests_to_skip = tests_to_skip + " or (test_compute and test_assume_timezone)" %}     # [ppc64le or riscv64]
+        {% set tests_to_skip = tests_to_skip + " or (test_compute and test_strftime)" %}            # [ppc64le or riscv64]
+        {% set tests_to_skip = tests_to_skip + " or (test_compute and test_round_temporal)" %}      # [ppc64le or riscv64]
+        {% set tests_to_skip = tests_to_skip + " or test_extract_datetime_components " %}           # [ppc64le or riscv64]
         # gandiva tests need to run codegen, which is tricky in emulation (i.e. crashes)
         {% set tests_to_skip = tests_to_skip + " or test_gandiva" %}                                # [ppc64le]
-        # even natively, riscv runs into issues due to ABI differences, e.g.:
-        # `Hard-float 'd' ABI can't be used for a target that doesn't support the D instruction set extension`
-        {% set tests_to_skip = tests_to_skip + " or (test_gandiva and (" %}                         # [riscv64]
-        {% set tests_to_skip = tests_to_skip + "test_boolean or test_filter or test_table))" %}     # [riscv64]
+        # LLVM's host feature detection is broken for riscv: under qemu, JIT-ing aborts with
+        # `LLVM ERROR: 'zvl*b' requires 'v' or 'zve*' extension to also be specified`, natively with
+        # `Hard-float 'd' ABI can't be used for a target that doesn't support the D instruction set extension`;
+        # this affects gandiva codegen, as well as pydata/sparse (through numba);
+        # EXPERIMENT: not skipped, emulated CPU is made consistent via QEMU_CPU below
         # ^^^^^^^ TESTS THAT SHOULDN'T HAVE TO BE SKIPPED ^^^^^^^
+        # EXPERIMENT: emulate a CPU without V, so hwprobe doesn't report V without Zve*
+        - export QEMU_CPU=rv64,v=false  # [riscv64]
+        # DIAGNOSTIC (to be removed): confirm qemu picked up QEMU_CPU
+        - 'python -c "import ctypes; L = ctypes.CDLL(None); a = (ctypes.c_int64 * 10)(0, 0, 1, 0, 2, 0, 3, 0, 4, 0); r = L.syscall(258, a, 5, 0, None, 0); print(\"DIAG hwprobe ret\", r, [hex(x & 0xffffffffffffffff) for x in a])" || true'  # [riscv64]
+        - 'python -c "import llvmlite.binding as b; print(\"DIAG cpu\", b.get_host_cpu_name()); print(\"DIAG features\", b.get_host_cpu_features().flatten())" || true'  # [riscv64]
         - pytest pyarrow/ -rfEs -k "not ({{ tests_to_skip }})"
 
     about:
