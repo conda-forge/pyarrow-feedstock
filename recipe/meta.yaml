@@ -326,12 +326,18 @@ outputs:
         {% set tests_to_skip = tests_to_skip + " or test_extract_datetime_components " %}           # [ppc64le]
         # gandiva tests need to run codegen, which is tricky in emulation (i.e. crashes)
         {% set tests_to_skip = tests_to_skip + " or test_gandiva" %}                                # [ppc64le]
-        # even natively, riscv runs into issues due to ABI differences, e.g.:
-        # `Hard-float 'd' ABI can't be used for a target that doesn't support the D instruction set extension`
-        {% set tests_to_skip = tests_to_skip + " or (test_gandiva and (" %}                         # [riscv64]
-        {% set tests_to_skip = tests_to_skip + "test_boolean or test_filter or test_table))" %}     # [riscv64]
         # ^^^^^^^ TESTS THAT SHOULDN'T HAVE TO BE SKIPPED ^^^^^^^
-        - pytest pyarrow/ -rfEs -k "not ({{ tests_to_skip }})"
+        {% set run_pytest = "pytest" %}
+        # the qemu in our CI images (8.2.8) crashes on JIT-compiled code for riscv (gandiva, numba),
+        # which is fixed as of 9.1.3; use a newer one from conda-forge until the images get updated
+        {% set run_pytest = "${SRC_DIR}/qemu/bin/qemu-riscv64 ${PREFIX}/bin/python ${PREFIX}/bin/pytest" %}  # [riscv64 and build_platform != target_platform]
+        - CONDA_SUBDIR=linux-64 /opt/conda/bin/conda create -y -p "${SRC_DIR}/qemu" --override-channels -c conda-forge "qemu-execve-riscv64>=11"  # [riscv64 and build_platform != target_platform]
+        # arrow misreads "slim" timezone files (https://github.com/apache/arrow/issues/42157), which is what
+        # qemu finds in our sysroot; leave those out, so that it uses the ones from the image, like linux-64
+        - cp -as "${QEMU_LD_PREFIX}" "${SRC_DIR}/sysroot"  # [riscv64 and build_platform != target_platform]
+        - rm "${SRC_DIR}/sysroot/usr/share/zoneinfo"  # [riscv64 and build_platform != target_platform]
+        - export QEMU_LD_PREFIX="${SRC_DIR}/sysroot"  # [riscv64 and build_platform != target_platform]
+        - {{ run_pytest }} pyarrow/ -rfEs -k "not ({{ tests_to_skip }})"
 
     about:
       home: http://github.com/apache/arrow
